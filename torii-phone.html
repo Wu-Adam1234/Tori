@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#2E4B8F">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="TORII">
+<title>TORII — Japanese, step by step</title>
+<style>
+:root{
+  --paper:#F3F5F1;
+  --card:#FFFFFF;
+  --ink:#22303C;
+  --ink-soft:#5C6B7A;
+  --indigo:#2E4B8F;
+  --indigo-deep:#1F3568;
+  --torii:#D9482B;
+  --torii-deep:#B23418;
+  --sakura:#F2B8C6;
+  --matcha:#6E9E52;
+  --matcha-deep:#557E3E;
+  --gold:#E0A526;
+  --line:#DDE3DC;
+  --wrong:#C94040;
+  --radius:20px;
+  --shadow:0 3px 0 rgba(34,48,60,.10);
+  --jp-font:"Hiragino Maru Gothic ProN","Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo","Noto Sans JP",sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+button{touch-action:manipulation;-webkit-user-select:none;user-select:none;min-height:44px}
+.token,.pair-btn,.choice,.node{touch-action:manipulation}
+html,body{height:100%}
+body{
+  font-family:"Avenir Next","Trebuchet MS","Segoe UI",var(--jp-font);
+  background:var(--paper);
+  color:var(--ink);
+  display:flex;justify-content:center;
+  overscroll-behavior-y:contain;
+}
+#app{width:100%;max-width:520px;min-height:100dvh;display:flex;flex-direction:column;position:relative}
+
+/* ---------- header ---------- */
+header{
+  position:sticky;top:0;z-index:20;
+  background:var(--paper);
+  padding:calc(14px + env(safe-area-inset-top)) 18px 10px;
+  display:flex;align-items:center;justify-content:space-between;
+  border-bottom:2px solid var(--line);
+}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800;letter-spacing:.14em;font-size:15px;color:var(--indigo-deep)}
+.brand .gate{font-size:20px;line-height:1}
+.hud{display:flex;gap:14px;font-weight:700;font-size:14px}
+.hud span{display:flex;align-items:center;gap:4px}
+.hud .streak{color:var(--torii)}
+.hud .xp{color:var(--gold)}
+.hud .lvl{color:var(--indigo)}
+
+/* ---------- main / nav ---------- */
+main{flex:1;padding:18px 18px 92px;overflow-x:hidden}
+nav{
+  position:fixed;bottom:0;left:50%;transform:translateX(-50%);
+  width:100%;max-width:520px;z-index:30;
+  display:flex;background:var(--card);
+  border-top:2px solid var(--line);
+  padding-bottom:env(safe-area-inset-bottom);
+}
+nav button{
+  flex:1;padding:10px 0 12px;border:0;background:none;cursor:pointer;
+  font-family:inherit;font-size:11px;font-weight:700;color:var(--ink-soft);
+  display:flex;flex-direction:column;align-items:center;gap:2px;position:relative;
+}
+nav button .ic{font-size:20px}
+nav button.on{color:var(--torii)}
+nav button .pill{
+  position:absolute;top:4px;right:calc(50% - 26px);
+  background:var(--torii);color:#fff;border-radius:999px;
+  font-size:10px;padding:1px 6px;
+}
+
+/* ---------- path map ---------- */
+.section-band{
+  background:var(--indigo);color:#fff;border-radius:var(--radius);
+  padding:14px 18px;margin:22px 0 6px;box-shadow:var(--shadow);
+}
+.section-band h2{font-size:15px;letter-spacing:.08em}
+.section-band p{font-size:12px;opacity:.85;margin-top:2px}
+.path{position:relative;padding:8px 0}
+.node-row{display:flex;padding:10px 0;position:relative}
+.node-row.left{justify-content:flex-start;padding-left:12%}
+.node-row.right{justify-content:flex-end;padding-right:12%}
+.node-row.center{justify-content:center}
+.node{
+  border:0;cursor:pointer;background:none;font-family:inherit;
+  display:flex;flex-direction:column;align-items:center;gap:6px;width:118px;
+}
+.node .disc{
+  width:74px;height:74px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:30px;font-family:var(--jp-font);font-weight:700;color:#fff;
+  background:var(--indigo);
+  box-shadow:0 5px 0 var(--indigo-deep);
+  transition:transform .12s;
+  position:relative;
+}
+.node:active .disc{transform:translateY(3px);box-shadow:0 2px 0 var(--indigo-deep)}
+.node.done .disc{background:var(--matcha);box-shadow:0 5px 0 var(--matcha-deep)}
+.node.next .disc{background:var(--torii);box-shadow:0 5px 0 var(--torii-deep)}
+.node.locked .disc{background:#C7CFC6;box-shadow:0 5px 0 #A9B3A8;color:#EFF3EE}
+.node.next .disc::after{
+  content:"";position:absolute;inset:-7px;border-radius:50%;
+  border:3px dashed var(--torii);opacity:.55;animation:spin 9s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.node .label{font-size:12px;font-weight:700;color:var(--ink);text-align:center;line-height:1.25}
+.node .sub{font-size:10px;color:var(--ink-soft);font-weight:600}
+.node.locked .label,.node.locked .sub{color:#A9B3A8}
+
+/* ---------- generic cards & buttons ---------- */
+.card{background:var(--card);border:2px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
+.btn{
+  display:block;width:100%;border:0;cursor:pointer;font-family:inherit;
+  font-size:16px;font-weight:800;letter-spacing:.04em;
+  padding:14px;border-radius:16px;color:#fff;
+  background:var(--torii);box-shadow:0 4px 0 var(--torii-deep);
+  transition:transform .1s;
+}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--torii-deep)}
+.btn.indigo{background:var(--indigo);box-shadow:0 4px 0 var(--indigo-deep)}
+.btn.ghost{background:var(--card);color:var(--ink);border:2px solid var(--line);box-shadow:0 4px 0 var(--line)}
+.btn:disabled{background:#C7CFC6;box-shadow:0 4px 0 #A9B3A8;cursor:default}
+
+/* ---------- lesson screen ---------- */
+.lesson-top{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.quit{border:0;background:none;font-size:22px;color:var(--ink-soft);cursor:pointer;font-family:inherit}
+.pbar{flex:1;height:14px;background:var(--line);border-radius:999px;overflow:hidden}
+.pbar>div{height:100%;background:var(--matcha);border-radius:999px;transition:width .3s}
+.combo{font-size:13px;font-weight:800;color:var(--gold);min-width:44px;text-align:right}
+
+.prompt{font-size:15px;font-weight:800;color:var(--ink-soft);margin-bottom:14px;letter-spacing:.03em}
+
+.learn-stage{position:relative;display:flex;align-items:center;justify-content:center;padding:24px 0 12px;overflow:hidden}
+.halo{
+  position:absolute;width:150px;height:150px;border-radius:50%;
+  background:radial-gradient(circle at 50% 42%, #FCE9EE 0%, #F8DCE4 62%, transparent 63%);
+  animation:halo-in .5s ease-out;
+}
+@keyframes halo-in{from{transform:scale(.6);opacity:0}}
+.big-jp{font-family:var(--jp-font);font-size:84px;font-weight:700;position:relative;line-height:1.2;text-align:center}
+.big-jp.word{font-size:44px}
+.big-jp.long{font-size:28px;padding:0 8px}
+.learn-emoji{font-size:44px;text-align:center;margin-top:4px}
+.learn-meta{text-align:center;margin-top:12px}
+.learn-meta .romaji{font-size:22px;font-weight:800;color:var(--indigo);letter-spacing:.06em}
+.learn-meta .en{font-size:16px;color:var(--ink-soft);font-weight:700;margin-top:2px}
+.learn-note{margin-top:14px;background:#F6EFE2;border-radius:14px;padding:12px 14px;font-size:13.5px;line-height:1.5;color:#6B5A34}
+
+.speak-btn{
+  border:0;cursor:pointer;font-family:inherit;
+  margin:14px auto 0;display:flex;align-items:center;gap:8px;
+  background:var(--indigo);color:#fff;font-weight:800;font-size:14px;
+  padding:9px 18px;border-radius:999px;box-shadow:0 3px 0 var(--indigo-deep);
+}
+.speak-btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--indigo-deep)}
+
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px}
+.choices.stack{grid-template-columns:1fr}
+.choice{
+  border:2px solid var(--line);border-bottom-width:4px;border-radius:16px;
+  background:var(--card);cursor:pointer;font-family:inherit;
+  padding:16px 10px;font-size:17px;font-weight:700;color:var(--ink);
+  font-family:var(--jp-font);
+}
+.choice.jp{font-size:30px;padding:14px 10px}
+.choice.right{border-color:var(--matcha);background:#EDF5E6;color:var(--matcha-deep)}
+.choice.wrong{border-color:var(--wrong);background:#FBECEC;color:var(--wrong)}
+.choice:disabled{cursor:default}
+
+.reveal-chip{
+  display:inline-block;margin-top:8px;font-size:12px;font-weight:800;
+  border:2px dashed var(--indigo);color:var(--indigo);
+  border-radius:999px;padding:4px 12px;cursor:pointer;background:none;font-family:inherit;
+}
+
+input.type-in{
+  width:100%;font-family:inherit;font-size:22px;font-weight:700;text-align:center;
+  padding:14px;border-radius:16px;border:2px solid var(--line);outline:none;background:var(--card);
+  color:var(--ink);
+}
+input.type-in:focus{border-color:var(--indigo)}
+
+.pairs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pair-btn{
+  border:2px solid var(--line);border-bottom-width:4px;border-radius:14px;
+  background:var(--card);cursor:pointer;font-family:var(--jp-font);
+  padding:14px 6px;font-size:20px;font-weight:700;color:var(--ink);min-height:58px;
+}
+.pair-btn.sel{border-color:var(--indigo);background:#EAF0FB;color:var(--indigo)}
+.pair-btn.gone{opacity:.25;pointer-events:none;border-color:var(--matcha)}
+.pair-btn.shake{animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+
+.builder-answer{
+  min-height:64px;border-bottom:2px solid var(--line);
+  display:flex;flex-wrap:wrap;gap:8px;padding:8px 2px 14px;margin-bottom:16px;
+}
+.builder-bank{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.token{
+  border:2px solid var(--line);border-bottom-width:4px;border-radius:12px;
+  background:var(--card);cursor:pointer;font-family:var(--jp-font);
+  padding:10px 14px;font-size:20px;font-weight:700;color:var(--ink);
+}
+.token.used{opacity:.2;pointer-events:none}
+
+.feedback{
+  position:fixed;bottom:0;left:50%;transform:translateX(-50%) translateY(110%);
+  width:100%;max-width:520px;z-index:40;
+  padding:18px 18px calc(22px + env(safe-area-inset-bottom));
+  border-radius:22px 22px 0 0;
+  transition:transform .25s ease-out;
+}
+.feedback.show{transform:translateX(-50%) translateY(0)}
+.feedback.good{background:#E6F2DC}
+.feedback.bad{background:#FBE4E4}
+.feedback h3{font-size:17px;font-weight:900;margin-bottom:2px}
+.feedback.good h3{color:var(--matcha-deep)}
+.feedback.bad h3{color:var(--wrong)}
+.feedback p{font-size:14px;font-weight:600;color:var(--ink-soft);margin-bottom:12px;font-family:var(--jp-font)}
+.feedback .btn{margin:0}
+
+/* ---------- finish / confetti ---------- */
+.finish{display:flex;flex-direction:column;align-items:center;text-align:center;padding-top:40px;gap:8px}
+.finish .gate-big{font-size:70px}
+.finish h2{font-size:24px;letter-spacing:.05em}
+.finish .stats-row{display:flex;gap:12px;margin:18px 0 26px}
+.finish .stat{
+  background:var(--card);border:2px solid var(--line);border-radius:16px;
+  padding:12px 18px;min-width:92px;box-shadow:var(--shadow);
+}
+.finish .stat b{display:block;font-size:22px}
+.finish .stat span{font-size:11px;font-weight:800;color:var(--ink-soft);letter-spacing:.08em}
+.confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}
+.confetti i{
+  position:absolute;top:-12px;width:10px;height:14px;border-radius:3px;
+  animation:fall 2.6s linear forwards;
+}
+@keyframes fall{to{transform:translateY(105vh) rotate(720deg);opacity:.2}}
+
+/* ---------- stats ---------- */
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.stat-card{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:14px;box-shadow:var(--shadow)}
+.stat-card b{font-size:24px;display:block}
+.stat-card span{font-size:11px;font-weight:800;color:var(--ink-soft);letter-spacing:.06em}
+.badge-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.badge{
+  background:var(--card);border:2px solid var(--line);border-radius:14px;
+  padding:10px 12px;font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px;
+}
+.badge.off{opacity:.35;filter:grayscale(1)}
+h2.screen{font-size:20px;letter-spacing:.04em;margin-bottom:4px}
+p.screen-sub{font-size:13px;color:var(--ink-soft);font-weight:600;margin-bottom:12px}
+
+/* ---------- settings ---------- */
+.set-row{display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:2px solid var(--line)}
+.set-row:last-child{border:0}
+.set-row .t b{font-size:15px;display:block}
+.set-row .t span{font-size:12px;color:var(--ink-soft);font-weight:600}
+select{font-family:inherit;font-weight:700;font-size:14px;padding:8px 10px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink)}
+.toast{
+  position:fixed;top:70px;left:50%;transform:translateX(-50%);
+  background:var(--ink);color:#fff;font-weight:800;font-size:14px;
+  padding:10px 18px;border-radius:999px;z-index:60;box-shadow:0 4px 14px rgba(0,0,0,.25);
+  animation:toastIn .25s ease-out;
+}
+@keyframes toastIn{from{opacity:0;transform:translateX(-50%) translateY(-8px)}}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.001s !important;transition-duration:.001s !important}
+}
+:focus-visible{outline:3px solid var(--indigo);outline-offset:2px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand"><span class="gate">⛩️</span>TORII</div>
+    <div class="hud">
+      <span class="streak">🔥 <em id="hud-streak" style="font-style:normal">0</em></span>
+      <span class="xp">⭐ <em id="hud-xp" style="font-style:normal">0</em></span>
+      <span class="lvl">Lv <em id="hud-lvl" style="font-style:normal">1</em></span>
+    </div>
+  </header>
+  <main id="main">
+    <div style="background:#fff;border:2px solid #DDE3DC;border-radius:20px;padding:20px;margin-top:10px;line-height:1.6">
+      <h2 style="color:#2E4B8F;margin-bottom:8px">⛩️ TORII is loading…</h2>
+      <p style="font-weight:600;color:#5C6B7A">If this message stays on screen, your viewer has JavaScript turned off — the app can't run here.</p>
+      <p style="margin-top:10px;font-weight:600"><b>Android:</b> open this file with <b>Chrome</b> (Files → tap the file → Open with Chrome). Done — progress saves automatically.</p>
+      <p style="margin-top:10px;font-weight:600"><b>iPhone:</b> the Files preview blocks apps like this one. Instead, put this file on the web (free GitHub Pages works great — drop it in a repo, enable Pages), open that link in Safari, then <b>Share → Add to Home Screen</b>. It then opens fullscreen like a real app and saves your progress.</p>
+    </div>
+  </main>
+  <nav id="nav">
+    <button data-tab="path"><span class="ic">🗾</span>Path</button>
+    <button data-tab="review"><span class="ic">🔁</span>Review<span class="pill" id="due-pill" style="display:none">0</span></button>
+    <button data-tab="stats"><span class="ic">📊</span>Stats</button>
+    <button data-tab="settings"><span class="ic">⚙️</span>Settings</button>
+  </nav>
+</div>
+
+<script>
+/* =========================================================
+   TORII — offline Japanese learning app
+   All data, logic and progress live in this single file.
+   ========================================================= */
+
+/* ---------------- DATA: kana ---------------- */
+const HROWS = [
+  ["あ row (vowels)", [["あ","a"],["い","i"],["う","u"],["え","e"],["お","o"]]],
+  ["か row", [["か","ka"],["き","ki"],["く","ku"],["け","ke"],["こ","ko"]]],
+  ["さ row", [["さ","sa"],["し","shi"],["す","su"],["せ","se"],["そ","so"]]],
+  ["た row", [["た","ta"],["ち","chi"],["つ","tsu"],["て","te"],["と","to"]]],
+  ["な row", [["な","na"],["に","ni"],["ぬ","nu"],["ね","ne"],["の","no"]]],
+  ["は row", [["は","ha"],["ひ","hi"],["ふ","fu"],["へ","he"],["ほ","ho"]]],
+  ["ま row", [["ま","ma"],["み","mi"],["む","mu"],["め","me"],["も","mo"]]],
+  ["や・ら rows", [["や","ya"],["ゆ","yu"],["よ","yo"],["ら","ra"],["り","ri"],["る","ru"],["れ","re"],["ろ","ro"]]],
+  ["わ・ん", [["わ","wa"],["を","wo"],["ん","n"]]],
+  ["Dakuten が・ざ", [["が","ga"],["ぎ","gi"],["ぐ","gu"],["げ","ge"],["ご","go"],["ざ","za"],["じ","ji"],["ず","zu"],["ぜ","ze"],["ぞ","zo"]]],
+  ["Dakuten だ・ば", [["だ","da"],["ぢ","ji"],["づ","zu"],["で","de"],["ど","do"],["ば","ba"],["び","bi"],["ぶ","bu"],["べ","be"],["ぼ","bo"]]],
+  ["Handakuten ぱ", [["ぱ","pa"],["ぴ","pi"],["ぷ","pu"],["ぺ","pe"],["ぽ","po"]]],
+];
+const KROWS = [
+  ["ア row (vowels)", [["ア","a"],["イ","i"],["ウ","u"],["エ","e"],["オ","o"]]],
+  ["カ row", [["カ","ka"],["キ","ki"],["ク","ku"],["ケ","ke"],["コ","ko"]]],
+  ["サ row", [["サ","sa"],["シ","shi"],["ス","su"],["セ","se"],["ソ","so"]]],
+  ["タ row", [["タ","ta"],["チ","chi"],["ツ","tsu"],["テ","te"],["ト","to"]]],
+  ["ナ row", [["ナ","na"],["ニ","ni"],["ヌ","nu"],["ネ","ne"],["ノ","no"]]],
+  ["ハ row", [["ハ","ha"],["ヒ","hi"],["フ","fu"],["ヘ","he"],["ホ","ho"]]],
+  ["マ row", [["マ","ma"],["ミ","mi"],["ム","mu"],["メ","me"],["モ","mo"]]],
+  ["ヤ・ラ rows", [["ヤ","ya"],["ユ","yu"],["ヨ","yo"],["ラ","ra"],["リ","ri"],["ル","ru"],["レ","re"],["ロ","ro"]]],
+  ["ワ・ン", [["ワ","wa"],["ヲ","wo"],["ン","n"]]],
+  ["Dakuten ガ・ザ", [["ガ","ga"],["ギ","gi"],["グ","gu"],["ゲ","ge"],["ゴ","go"],["ザ","za"],["ジ","ji"],["ズ","zu"],["ゼ","ze"],["ゾ","zo"]]],
+  ["Dakuten ダ・バ", [["ダ","da"],["ヂ","ji"],["ヅ","zu"],["デ","de"],["ド","do"],["バ","ba"],["ビ","bi"],["ブ","bu"],["ベ","be"],["ボ","bo"]]],
+  ["Handakuten パ", [["パ","pa"],["ピ","pi"],["プ","pu"],["ペ","pe"],["ポ","po"]]],
+];
+// alternate accepted romaji spellings when typing
+const ALT = {shi:["si"],chi:["ti"],tsu:["tu"],fu:["hu"],ji:["zi","di"],zu:["du"],wo:["o"]};
+
+/* ---------------- DATA: vocabulary ---------------- */
+const VOCAB_UNITS = [
+ {id:"greet",title:"Greetings",icon:"👋",items:[
+   ["こんにちは","konnichiwa","hello","👋"],
+   ["おはよう","ohayou","good morning","🌅"],
+   ["こんばんは","konbanwa","good evening","🌙"],
+   ["ありがとう","arigatou","thank you","🙏"],
+   ["さようなら","sayounara","goodbye","👋"],
+   ["はい","hai","yes","⭕"],
+   ["いいえ","iie","no","❌"],
+   ["すみません","sumimasen","excuse me / sorry","🙇"],
+ ]},
+ {id:"num",title:"Numbers",icon:"🔢",items:[
+   ["いち","ichi","one","1️⃣"],["に","ni","two","2️⃣"],["さん","san","three","3️⃣"],
+   ["よん","yon","four","4️⃣"],["ご","go","five","5️⃣"],["ろく","roku","six","6️⃣"],
+   ["なな","nana","seven","7️⃣"],["はち","hachi","eight","8️⃣"],["きゅう","kyuu","nine","9️⃣"],
+   ["じゅう","juu","ten","🔟"],
+ ]},
+ {id:"col",title:"Colors",icon:"🎨",items:[
+   ["あか","aka","red","🔴"],["あお","ao","blue","🔵"],["しろ","shiro","white","⚪"],
+   ["くろ","kuro","black","⚫"],["きいろ","kiiro","yellow","🟡"],["みどり","midori","green","🟢"],
+ ]},
+ {id:"ani",title:"Animals",icon:"🐾",items:[
+   ["いぬ","inu","dog","🐕"],["ねこ","neko","cat","🐈"],["とり","tori","bird","🐦"],
+   ["さかな","sakana","fish","🐟"],["うま","uma","horse","🐎"],["うさぎ","usagi","rabbit","🐇"],
+ ]},
+ {id:"food",title:"Food & Drink",icon:"🍱",items:[
+   ["すし","sushi","sushi","🍣"],["ごはん","gohan","rice / meal","🍚"],["みず","mizu","water","💧"],
+   ["おちゃ","ocha","tea","🍵"],["りんご","ringo","apple","🍎"],["たまご","tamago","egg","🥚"],
+   ["にく","niku","meat","🥩"],["パン","pan","bread","🍞"],
+ ]},
+ {id:"loan",title:"Katakana words",icon:"🛰️",items:[
+   ["コンピューター","konpyuutaa","computer","💻"],
+   ["アイスクリーム","aisukuriimu","ice cream","🍨"],
+   ["ホテル","hoteru","hotel","🏨"],
+   ["タクシー","takushii","taxi","🚕"],
+   ["カメラ","kamera","camera","📷"],
+   ["コーヒー","koohii","coffee","☕"],
+   ["テレビ","terebi","TV","📺"],
+   ["バス","basu","bus","🚌"],
+ ]},
+ {id:"fam",title:"Family",icon:"👪",items:[
+   ["はは","haha","my mother","👩"],["ちち","chichi","my father","👨"],
+   ["あね","ane","older sister","👧"],["あに","ani","older brother","👦"],
+   ["いもうと","imouto","younger sister","🧒"],["おとうと","otouto","younger brother","🧒"],
+ ]},
+ {id:"time",title:"Time & Weather",icon:"⛅",items:[
+   ["あめ","ame","rain","🌧️"],["ゆき","yuki","snow","❄️"],["はれ","hare","sunny","☀️"],
+   ["きょう","kyou","today","📅"],["あした","ashita","tomorrow","➡️"],["いま","ima","now","⏰"],
+ ]},
+];
+
+/* ---------------- DATA: everyday phrases ---------------- */
+const PHRASE_UNITS = [
+ {id:"phrase",title:"Everyday phrases",icon:"💬",items:[
+   ["おげんきですか","ogenki desu ka","how are you?","🙂"],
+   ["げんきです","genki desu","I'm good","💪"],
+   ["おなまえは？","onamae wa?","what's your name?","🏷️"],
+   ["わかりました","wakarimashita","I understand / got it","👌"],
+   ["わかりません","wakarimasen","I don't understand","🤔"],
+   ["もういちど","mou ichido","one more time","🔁"],
+   ["だいじょうぶ","daijoubu","it's okay / no problem","👍"],
+   ["またね","mata ne","see you!","👋"],
+ ]},
+ {id:"home",title:"At home",icon:"🏠",items:[
+   ["いってきます","ittekimasu","I'm heading out","🚪"],
+   ["ただいま","tadaima","I'm home!","🏠"],
+   ["おかえり","okaeri","welcome back","🤗"],
+   ["いただきます","itadakimasu","(said before eating)","🙏"],
+   ["ごちそうさま","gochisousama","(said after eating)","😋"],
+   ["おやすみなさい","oyasuminasai","good night","😴"],
+   ["おなかがすいた","onaka ga suita","I'm hungry","🍜"],
+   ["のどがかわいた","nodo ga kawaita","I'm thirsty","🥤"],
+ ]},
+ {id:"out",title:"Out & about",icon:"🗺️",items:[
+   ["いくらですか","ikura desu ka","how much is it?","💴"],
+   ["これをください","kore o kudasai","this one, please","🛍️"],
+   ["トイレはどこですか","toire wa doko desu ka","where is the toilet?","🚻"],
+   ["えきはどこですか","eki wa doko desu ka","where is the station?","🚉"],
+   ["おすすめはなんですか","osusume wa nan desu ka","what do you recommend?","⭐"],
+   ["おねがいします","onegaishimasu","please (requesting)","🙏"],
+   ["どうぞ","douzo","here you go / go ahead","🤲"],
+   ["ちょっとまって","chotto matte","wait a moment","✋"],
+ ]},
+];
+
+/* ---------------- DATA: grammar ---------------- */
+const GRAMMAR_UNITS = [
+ {id:"g1",title:"は & です",icon:"文",note:"は marks the topic of a sentence (read as “wa”). です politely means “is / am / are”.",items:[
+   {jp:"私は学生です",tokens:["私","は","学生","です"],romaji:"watashi wa gakusei desu",en:"I am a student"},
+   {jp:"これはねこです",tokens:["これ","は","ねこ","です"],romaji:"kore wa neko desu",en:"This is a cat"},
+   {jp:"私はアダムです",tokens:["私","は","アダム","です"],romaji:"watashi wa adamu desu",en:"I am Adam"},
+   {jp:"それはみずです",tokens:["それ","は","みず","です"],romaji:"sore wa mizu desu",en:"That is water"},
+ ]},
+ {id:"g2",title:"を・に・で・も",icon:"助",note:"を marks the object of a verb. に marks a destination. で marks the means or place of action. も means “also”.",items:[
+   {jp:"みずをのみます",tokens:["みず","を","のみます"],romaji:"mizu o nomimasu",en:"I drink water"},
+   {jp:"すしをたべます",tokens:["すし","を","たべます"],romaji:"sushi o tabemasu",en:"I eat sushi"},
+   {jp:"がっこうにいきます",tokens:["がっこう","に","いきます"],romaji:"gakkou ni ikimasu",en:"I go to school"},
+   {jp:"バスでいきます",tokens:["バス","で","いきます"],romaji:"basu de ikimasu",en:"I go by bus"},
+   {jp:"あしたもいきます",tokens:["あした","も","いきます"],romaji:"ashita mo ikimasu",en:"I will go tomorrow too"},
+ ]},
+];
+
+/* ---------------- DATA: intro lesson ---------------- */
+const INTRO_CARDS = [
+ {t:"Welcome! ようこそ",b:"Japanese looks intimidating, but it is built from small, regular pieces. This course starts from absolute zero — no prior knowledge needed.",big:"⛩️"},
+ {t:"Three writing systems",b:"English uses one alphabet. Japanese uses three systems that work together: Hiragana (ひらがな) for native words and grammar, Katakana (カタカナ) for foreign words, and Kanji (漢字) borrowed from Chinese for core meanings.",big:"あ ア 漢"},
+ {t:"Sounds come first",b:"Japanese pronunciation is very regular: almost every sound is a consonant + vowel pair like ka, ki, ku, ke, ko. Once you know the ~46 syllables, you can pronounce any word you read.",big:"か"},
+ {t:"Romaji is your ramp",b:"At first, every word appears with Roman letters (romaji) like “konnichiwa”. As you level up each character, romaji fades away until you read pure Japanese. You can adjust this any time in Settings.",big:"a→あ"},
+];
+const INTRO_QUIZ = [
+ {q:"How many writing systems does Japanese use?",opts:["One","Two","Three","Five"],a:2},
+ {q:"Which system is used mainly for foreign loanwords?",opts:["Hiragana","Katakana","Kanji","Romaji"],a:1},
+ {q:"What is “romaji”?",opts:["A type of kanji","Japanese written in Roman letters","A Japanese dialect","A grammar particle"],a:1},
+];
+
+/* ---------------- UNIT LIST (the path) ---------------- */
+const UNITS = [];
+UNITS.push({id:"intro",kind:"intro",title:"What is Japanese?",icon:"⛩️",sub:"Start here"});
+UNITS.push(vocabUnit(VOCAB_UNITS[0],"Stage 2 · Romaji words"));
+HROWS.forEach((r,i)=>UNITS.push({id:"h"+i,kind:"kana",title:r[0],icon:r[1][0][0],sub:"Hiragana",items:r[1].map(([c,ro])=>({id:c,jp:c,romaji:ro,kind:"kana"}))}));
+KROWS.forEach((r,i)=>UNITS.push({id:"k"+i,kind:"kana",title:r[0],icon:r[1][0][0],sub:"Katakana",items:r[1].map(([c,ro])=>({id:c,jp:c,romaji:ro,kind:"kana"}))}));
+for(let i=1;i<VOCAB_UNITS.length;i++) UNITS.push(vocabUnit(VOCAB_UNITS[i],"Vocabulary"));
+GRAMMAR_UNITS.forEach(g=>UNITS.push({id:g.id,kind:"grammar",title:g.title,icon:g.icon,sub:"Grammar",note:g.note,
+  items:g.items.map((s,j)=>({id:"g:"+g.id+":"+j,kind:"grammar",...s}))}));
+PHRASE_UNITS.forEach(p=>UNITS.push(vocabUnit(p,"Everyday Japanese")));
+
+function vocabUnit(v,sub){
+  return {id:"v_"+v.id,kind:"vocab",title:v.title,icon:v.icon,sub,
+    items:v.items.map(([jp,ro,en,em])=>({id:"v:"+jp,jp,romaji:ro,en,emoji:em,kind:"vocab"}))};
+}
+// split unit items into lessons of ~5
+function chunksOf(u){
+  if(u.kind==="intro") return [null];
+  const n = u.kind==="grammar" ? 5 : 5;
+  const out=[]; for(let i=0;i<u.items.length;i+=n) out.push(u.items.slice(i,i+n));
+  return out;
+}
+const SECTIONS = [
+ {title:"Section 1 · First steps",desc:"How Japanese works + your first real words",from:"intro",to:"v_greet"},
+ {title:"Section 2 · Hiragana ひらがな",desc:"The core 46 characters, then dakuten marks",from:"h0",to:"h11"},
+ {title:"Section 3 · Katakana カタカナ",desc:"The second syllabary — used for loanwords",from:"k0",to:"k11"},
+ {title:"Section 4 · Vocabulary",desc:"Everyday words, romaji fading away",from:"v_num",to:"v_time"},
+ {title:"Section 5 · Grammar",desc:"Particles and real sentences",from:"g1",to:"g2"},
+ {title:"Section 6 · Everyday Japanese",desc:"Phrases you'll actually say — at home, in shops, with friends",from:"v_phrase",to:"v_out"},
+];
+
+/* ---------------- STATE & STORAGE ---------------- */
+const DAY = 86400000;
+const INTERVALS = [0, 1, 3, 7, 14, 30, 60]; // days per SRS level
+let S = {
+  xp:0, streak:0, lastDay:null, bestStreak:0,
+  lessonsDone:0, reviewsDone:0,
+  units:{},           // unitId -> lessons completed
+  items:{},           // itemId -> {lvl, due}
+  badges:[],
+  settings:{romaji:"auto", sound:true},
+};
+let memOnly = false;
+async function loadState(){
+  try{
+    if(window.storage){
+      const r = await window.storage.get("torii-save");
+      if(r && r.value){ Object.assign(S, JSON.parse(r.value)); return; }
+    }
+  }catch(e){/* key missing or unavailable */}
+  try{
+    const raw = localStorage.getItem("torii-save");
+    if(raw){ Object.assign(S, JSON.parse(raw)); return; }
+  }catch(e){ memOnly = true; }
+}
+let saveTimer=null;
+function save(){
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(async ()=>{
+    const raw = JSON.stringify(S);
+    try{ if(window.storage){ await window.storage.set("torii-save", raw); return; } }catch(e){}
+    try{ localStorage.setItem("torii-save", raw); }catch(e){}
+  },300);
+}
+
+/* ---------------- helpers ---------------- */
+const $ = sel=>document.querySelector(sel);
+const main = document.getElementById("main");
+function el(tag,cls,html){const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e;}
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function todayKey(){const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();}
+function level(){return Math.floor(S.xp/100)+1;}
+function toast(msg){
+  const t=el("div","toast",msg);document.body.appendChild(t);
+  setTimeout(()=>t.remove(),2400);
+}
+function updateHUD(){
+  $("#hud-streak").textContent=S.streak;
+  $("#hud-xp").textContent=S.xp;
+  $("#hud-lvl").textContent=level();
+  const due=dueItems().length;
+  const pill=$("#due-pill");
+  pill.style.display=due?"":"none"; pill.textContent=due;
+}
+function itemState(id){ return S.items[id] || {lvl:0,due:0}; }
+function recordAnswer(id, correct){
+  const st = itemState(id);
+  if(correct){ st.lvl=Math.min(st.lvl+1, INTERVALS.length-1); st.due=Date.now()+INTERVALS[st.lvl]*DAY; }
+  else { st.lvl=Math.max(0,st.lvl-1); st.due=Date.now()+600000; }
+  S.items[id]=st;
+}
+function seenItems(){
+  const map={};
+  UNITS.forEach(u=>{ if(u.items) u.items.forEach(it=>map[it.id]=it); });
+  return Object.keys(S.items).map(id=>map[id]).filter(Boolean);
+}
+function dueItems(){
+  const now=Date.now();
+  return seenItems().filter(it=>itemState(it.id).due<=now);
+}
+function romajiMode(itemId){
+  if(S.settings.romaji==="always") return "show";
+  if(S.settings.romaji==="never") return "hide";
+  const lvl=itemState(itemId).lvl;
+  if(lvl<=1) return "show";
+  if(lvl<=3) return "tap";
+  return "hide";
+}
+function typeMatches(input, romaji){
+  input=input.trim().toLowerCase();
+  if(input===romaji) return true;
+  return (ALT[romaji]||[]).includes(input);
+}
+
+/* ---------------- audio ---------------- */
+let jaVoice=null;
+function pickVoice(){
+  try{
+    const vs=speechSynthesis.getVoices();
+    jaVoice = vs.find(v=>v.lang && v.lang.replace("_","-").toLowerCase().startsWith("ja"))
+           || vs.find(v=>/kyoko|japan/i.test(v.name))
+           || null;
+  }catch(e){}
+  return jaVoice;
+}
+function hasSpeech(){ return "speechSynthesis" in window; }
+if(hasSpeech()){
+  pickVoice();
+  speechSynthesis.onvoiceschanged=pickVoice;
+}
+let voiceWarned=false;
+function speak(text){
+  if(!S.settings.sound || !hasSpeech()) return;
+  if(!jaVoice) pickVoice();
+  if(!jaVoice && !voiceWarned && speechSynthesis.getVoices().length>0){
+    voiceWarned=true;
+    toast("No Japanese voice found — see Settings ⚙️ to add one");
+  }
+  const say=()=>{
+    try{
+      speechSynthesis.cancel();
+      const u=new SpeechSynthesisUtterance(text);
+      u.lang="ja-JP"; if(jaVoice) u.voice=jaVoice; u.rate=0.85;
+      speechSynthesis.speak(u);
+    }catch(e){}
+  };
+  if(!jaVoice && speechSynthesis.getVoices().length===0){
+    // voices sometimes load lazily; retry shortly
+    setTimeout(()=>{pickVoice();say();},250);
+  } else say();
+}
+
+/* ---------------- badges ---------------- */
+const BADGES=[
+ {id:"first",icon:"🌱",name:"First lesson",test:()=>S.lessonsDone>=1},
+ {id:"hira",icon:"🌸",name:"Hiragana hero",test:()=>HROWS.every((r,i)=>(S.units["h"+i]||0)>=chunksOf(UNITS.find(u=>u.id==="h"+i)).length)},
+ {id:"kata",icon:"🛰️",name:"Katakana captain",test:()=>KROWS.every((r,i)=>(S.units["k"+i]||0)>=chunksOf(UNITS.find(u=>u.id==="k"+i)).length)},
+ {id:"streak3",icon:"🔥",name:"3-day streak",test:()=>S.bestStreak>=3},
+ {id:"streak7",icon:"🏮",name:"7-day streak",test:()=>S.bestStreak>=7},
+ {id:"xp500",icon:"⭐",name:"500 XP",test:()=>S.xp>=500},
+ {id:"rev25",icon:"🔁",name:"25 reviews",test:()=>S.reviewsDone>=25},
+ {id:"words50",icon:"📚",name:"50 items learned",test:()=>Object.keys(S.items).length>=50},
+];
+function checkBadges(){
+  BADGES.forEach(b=>{
+    if(!S.badges.includes(b.id) && b.test()){
+      S.badges.push(b.id);
+      toast(b.icon+" Badge earned: "+b.name);
+    }
+  });
+}
+function bumpStreak(){
+  const t=todayKey();
+  if(S.lastDay===t) return;
+  const y=new Date(Date.now()-DAY);
+  const yKey=y.getFullYear()+"-"+(y.getMonth()+1)+"-"+y.getDate();
+  S.streak = (S.lastDay===yKey) ? S.streak+1 : 1;
+  S.lastDay=t;
+  S.bestStreak=Math.max(S.bestStreak,S.streak);
+}
+
+/* =========================================================
+   SCREENS
+   ========================================================= */
+let tab="path";
+function go(t){ tab=t; render(); }
+document.getElementById("nav").addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b) return; go(b.dataset.tab);
+});
+function render(){
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===tab));
+  updateHUD();
+  main.innerHTML="";
+  if(tab==="path") renderPath();
+  else if(tab==="review") renderReview();
+  else if(tab==="stats") renderStats();
+  else renderSettings();
+  window.scrollTo(0,0);
+}
+
+/* ---------- path ---------- */
+function unitDone(u){ return (S.units[u.id]||0) >= chunksOf(u).length; }
+function firstIncompleteIndex(){
+  for(let i=0;i<UNITS.length;i++) if(!unitDone(UNITS[i])) return i;
+  return UNITS.length;
+}
+function renderPath(){
+  const nextIdx=firstIncompleteIndex();
+  let sIdx=0;
+  UNITS.forEach((u,i)=>{
+    const sec=SECTIONS[sIdx];
+    if(sec && u.id===sec.from){
+      const band=el("div","section-band");
+      band.appendChild(el("h2",null,sec.title));
+      band.appendChild(el("p",null,sec.desc));
+      main.appendChild(band);
+      const path=el("div","path"); path.id="path-"+sIdx; main.appendChild(path);
+    }
+    const path=main.lastChild;
+    const row=el("div","node-row "+(i%3===0?"center":i%3===1?"left":"right"));
+    const done=unitDone(u), locked=i>nextIdx;
+    const node=el("button","node"+(done?" done":i===nextIdx?" next":locked?" locked":""));
+    const lessons=chunksOf(u).length, prog=Math.min(S.units[u.id]||0,lessons);
+    node.innerHTML=`<span class="disc">${locked?"🔒":u.icon}</span>
+      <span class="label">${u.title}</span>
+      <span class="sub">${done?"Complete ✓":locked?"Locked":prog+" / "+lessons+" lessons"}</span>`;
+    if(!locked) node.onclick=()=>startLesson(u);
+    row.appendChild(node); path.appendChild(row);
+    if(sec && u.id===sec.to) sIdx++;
+  });
+  const foot=el("p","screen-sub","Next up in the concept: kanji, longer reading passages, and listening at natural speed — designed to slot in right after Everyday Japanese.");
+  foot.style.textAlign="center"; foot.style.margin="24px 6px 8px";
+  main.appendChild(foot);
+}
+
+/* =========================================================
+   LESSON ENGINE
+   ========================================================= */
+let L=null; // live lesson state
+function startLesson(u){
+  const chunks=chunksOf(u);
+  const idx=Math.min(S.units[u.id]||0, chunks.length-1);
+  const items=chunks[idx];
+  const steps = u.kind==="intro" ? buildIntro() :
+                u.kind==="grammar" ? buildGrammar(u,items) :
+                buildKanaVocab(u,items);
+  L={unit:u, steps, i:0, correct:0, wrong:0, combo:0, xp:0, isReview:false};
+  renderStep();
+}
+function startReview(){
+  const due=shuffle(dueItems()).slice(0,10);
+  if(!due.length){ toast("Nothing due right now 🎉"); return; }
+  const steps=[];
+  due.forEach(it=>steps.push(quizFor(it)));
+  L={unit:{title:"Review",kind:"review"}, steps:shuffle(steps), i:0, correct:0, wrong:0, combo:0, xp:0, isReview:true};
+  renderStep();
+}
+
+/* ----- step builders ----- */
+function buildIntro(){
+  const s=[];
+  INTRO_CARDS.forEach(c=>s.push({type:"info",card:c}));
+  INTRO_QUIZ.forEach(q=>s.push({type:"mc",q:q.q,opts:q.opts,answer:q.opts[q.a],jp:false}));
+  return s;
+}
+function quizFor(it){
+  if(it.kind==="grammar") return {type:"builder",item:it};
+  const pool = it.kind==="kana"
+    ? [{type:"mcRomaji",item:it},{type:"mcChar",item:it},{type:"typing",item:it},{type:"listen",item:it}]
+    : [{type:"mcMeaning",item:it},{type:"mcJp",item:it},{type:"listen",item:it}];
+  return pool[Math.floor(Math.random()*pool.length)];
+}
+function buildKanaVocab(u,items){
+  const s=[];
+  items.forEach(it=>s.push({type:"learn",item:it}));
+  const quizzes=[];
+  items.forEach(it=>{ quizzes.push(quizFor(it)); quizzes.push(quizFor(it)); });
+  s.push(...shuffle(quizzes));
+  if(items.length>=3) s.push({type:"match",items:items.slice(0,Math.min(5,items.length))});
+  return s;
+}
+function buildGrammar(u,items){
+  const s=[{type:"info",card:{t:u.title,b:u.note,big:u.icon}}];
+  items.forEach(it=>s.push({type:"learn",item:it}));
+  items.forEach(it=>s.push({type:"builder",item:it}));
+  return shuffleTail(s, items.length); // keep intro+learn order, shuffle builders
+}
+function shuffleTail(arr,n){
+  const head=arr.slice(0,arr.length-n), tail=shuffle(arr.slice(arr.length-n));
+  return head.concat(tail);
+}
+
+/* ----- distractors ----- */
+function isKatakana(ch){const c=ch.codePointAt(0);return c>=0x30A0&&c<=0x30FF;}
+function pickUnique(cands, field, avoid, n){
+  const out=[], seen=new Set([avoid]);
+  for(const x of shuffle(cands)){
+    const v=x[field];
+    if(seen.has(v)) continue;
+    seen.add(v); out.push(v);
+    if(out.length===n) break;
+  }
+  return out;
+}
+function kanaDistractors(it,field){
+  const rows = isKatakana(it.jp) ? KROWS : HROWS; // stay within the same script
+  const all=[];
+  rows.forEach(r=>r[1].forEach(([c,ro])=>all.push({jp:c,romaji:ro})));
+  const cands=all.filter(x=>x.jp!==it.jp && x.romaji!==it.romaji);
+  return shuffle([it[field], ...pickUnique(cands,field,it[field],3)]);
+}
+function vocabDistractors(it,field){
+  const all=[];
+  [...VOCAB_UNITS,...PHRASE_UNITS].forEach(v=>v.items.forEach(([jp,ro,en])=>all.push({jp,romaji:ro,en})));
+  const cands=all.filter(x=>x.jp!==it.jp);
+  return shuffle([it[field], ...pickUnique(cands,field,it[field],3)]);
+}
+
+/* ----- lesson rendering ----- */
+function renderStep(){
+  main.innerHTML="";
+  const step=L.steps[L.i];
+  if(!step){ finishLesson(); return; }
+
+  const top=el("div","lesson-top");
+  const quit=el("button","quit","✕"); quit.setAttribute("aria-label","Quit lesson");
+  quit.onclick=()=>{ if(confirm("Leave this lesson? Progress in it won't be saved.")){ L=null; render(); } };
+  const bar=el("div","pbar"); bar.appendChild(el("div"));
+  bar.firstChild.style.width=(L.i/L.steps.length*100)+"%";
+  const combo=el("div","combo", L.combo>=2 ? "×"+L.combo+" 🔥" : "");
+  top.append(quit,bar,combo); main.appendChild(top);
+
+  const wrap=el("div");
+  main.appendChild(wrap);
+  const T=step.type;
+  if(T==="info") stepInfo(wrap,step);
+  else if(T==="learn") stepLearn(wrap,step);
+  else if(T==="mc") stepMC(wrap,step.q,step.opts,step.answer,{jp:false});
+  else if(T==="mcRomaji") stepMC(wrap,`Which sound is this? <span style="font-family:var(--jp-font);font-size:34px">${step.item.jp}</span>`,kanaDistractors(step.item,"romaji"),step.item.romaji,{item:step.item});
+  else if(T==="mcChar") stepMC(wrap,`Pick the character for “<b>${step.item.romaji}</b>”`,kanaDistractors(step.item,"jp"),step.item.jp,{jp:true,item:step.item});
+  else if(T==="mcMeaning") stepMC(wrap,`What does <span style="font-family:var(--jp-font)">${step.item.jp}</span> mean?`,vocabDistractors(step.item,"en"),step.item.en,{item:step.item,speakOnMount:step.item.jp});
+  else if(T==="mcJp") stepMC(wrap,`Which word means “<b>${step.item.en}</b>”?`,vocabDistractors(step.item,"jp"),step.item.jp,{jp:true,item:step.item});
+  else if(T==="listen") stepListen(wrap,step);
+  else if(T==="typing") stepTyping(wrap,step);
+  else if(T==="match") stepMatch(wrap,step);
+  else if(T==="builder") stepBuilder(wrap,step);
+}
+
+function advance(){ L.i++; renderStep(); }
+
+function buzz(good){
+  try{ if(navigator.vibrate) navigator.vibrate(good?18:[40,50,40]); }catch(e){}
+}
+function gradeItem(it,correct){
+  if(it) recordAnswer(it.id,correct);
+  buzz(correct);
+  if(correct){ L.correct++; L.combo++; L.xp+=2+(L.combo>=3?1:0); }
+  else { L.wrong++; L.combo=0; }
+  if(L.isReview && it){ S.reviewsDone++; }
+}
+
+function feedback(good,detail){
+  const f=el("div","feedback "+(good?"good":"bad"));
+  f.appendChild(el("h3",null,good?pick(["Correct! 正解！","Nice! いいね！","Great! すごい！"]):"Not quite…"));
+  if(detail) f.appendChild(el("p",null,detail));
+  const b=el("button","btn"+(good?"":" indigo"),"Continue");
+  b.onclick=()=>{f.remove();advance();};
+  f.appendChild(b);
+  document.body.appendChild(f);
+  requestAnimationFrame(()=>f.classList.add("show"));
+  b.focus();
+}
+function pick(a){return a[Math.floor(Math.random()*a.length)];}
+
+/* ----- individual step types ----- */
+function stepInfo(w,step){
+  const c=step.card;
+  w.appendChild(el("p","prompt","LEARN"));
+  const card=el("div","card");
+  const stage=el("div","learn-stage");
+  stage.appendChild(el("div","halo"));
+  stage.appendChild(el("div","big-jp word",c.big));
+  card.appendChild(stage);
+  card.appendChild(el("h2","screen",c.t)).style.textAlign="center";
+  const p=el("p",null,c.b);
+  p.style.cssText="margin-top:10px;font-size:15px;line-height:1.6;color:var(--ink-soft);font-weight:600";
+  card.appendChild(p);
+  w.appendChild(card);
+  const btn=el("button","btn","Continue"); btn.style.marginTop="16px";
+  btn.onclick=advance; w.appendChild(btn);
+}
+
+function stepLearn(w,step){
+  const it=step.item;
+  w.appendChild(el("p","prompt","NEW "+(it.kind==="kana"?"CHARACTER":it.kind==="grammar"?"SENTENCE":"WORD")));
+  const card=el("div","card");
+  const stage=el("div","learn-stage");
+  stage.appendChild(el("div","halo"));
+  stage.appendChild(el("div","big-jp"+(it.jp.length>6?" long":it.jp.length>1?" word":""),it.jp));
+  card.appendChild(stage);
+  if(it.emoji) card.appendChild(el("div","learn-emoji",it.emoji));
+  const meta=el("div","learn-meta");
+  meta.appendChild(el("div","romaji",it.romaji));
+  if(it.en) meta.appendChild(el("div","en",it.en));
+  card.appendChild(meta);
+  if(it.kind==="grammar"){
+    card.appendChild(el("div","learn-note","Word order: "+it.tokens.join(" ・ ")));
+  }
+  const sp=el("button","speak-btn","🔊 Listen");
+  sp.onclick=()=>speak(it.jp);
+  card.appendChild(sp);
+  w.appendChild(card);
+  const btn=el("button","btn","Got it"); btn.style.marginTop="16px";
+  btn.onclick=advance; w.appendChild(btn);
+  speak(it.jp);
+}
+
+function stepMC(w,promptHtml,opts,answer,cfg={}){
+  w.appendChild(el("p","prompt",promptHtml));
+  if(cfg.item){
+    const rm=romajiMode(cfg.item.id);
+    if(cfg.jp && rm!=="show"){ /* answering with jp chars — no romaji hint needed */ }
+  }
+  const grid=el("div","choices"+(opts.some(o=>o.length>18)?" stack":""));
+  opts.forEach(o=>{
+    const b=el("button","choice"+(cfg.jp?" jp":""),o);
+    if(cfg.jp && o.length>5) b.style.fontSize="18px";
+    b.onclick=()=>{
+      const good=o===answer;
+      grid.querySelectorAll("button").forEach(x=>{
+        x.disabled=true;
+        if(x.textContent===answer) x.classList.add("right");
+      });
+      if(!good) b.classList.add("wrong");
+      gradeItem(cfg.item,good);
+      if(cfg.item) speak(cfg.item.jp);
+      const detail = cfg.item
+        ? `${cfg.item.jp} = ${cfg.item.romaji}${cfg.item.en?(" — "+cfg.item.en):""}`
+        : (good?"":"Answer: "+answer);
+      feedback(good,detail);
+    };
+    grid.appendChild(b);
+  });
+  w.appendChild(grid);
+  if(cfg.speakOnMount) speak(cfg.speakOnMount);
+  if(cfg.item){
+    const rm=romajiMode(cfg.item.id);
+    if(!cfg.jp && rm==="tap"){
+      const chip=el("button","reveal-chip","tap to reveal romaji");
+      chip.onclick=()=>{chip.textContent=cfg.item.romaji;chip.style.borderStyle="solid";};
+      w.insertBefore(chip,grid);
+    }
+  }
+}
+
+function stepListen(w,step){
+  const it=step.item;
+  w.appendChild(el("p","prompt","LISTEN — pick what you hear"));
+  const sp=el("button","speak-btn","🔊 Play again");
+  sp.style.margin="0 auto 16px";
+  sp.onclick=()=>speak(it.jp);
+  w.appendChild(sp);
+  const opts = it.kind==="kana" ? kanaDistractors(it,"jp") : vocabDistractors(it,"jp");
+  const grid=el("div","choices");
+  opts.forEach(o=>{
+    const b=el("button","choice jp",o);
+    if(o.length>5) b.style.fontSize="18px";
+    b.onclick=()=>{
+      const good=o===it.jp;
+      grid.querySelectorAll("button").forEach(x=>{x.disabled=true;if(x.textContent===it.jp)x.classList.add("right");});
+      if(!good) b.classList.add("wrong");
+      gradeItem(it,good);
+      feedback(good,`${it.jp} = ${it.romaji}${it.en?(" — "+it.en):""}`);
+    };
+    grid.appendChild(b);
+  });
+  w.appendChild(grid);
+  speak(it.jp);
+}
+
+function stepTyping(w,step){
+  const it=step.item;
+  w.appendChild(el("p","prompt",`Type the romaji for <span style="font-family:var(--jp-font);font-size:34px">${it.jp}</span>`));
+  const input=el("input","type-in");
+  input.type="text"; input.autocomplete="off"; input.autocapitalize="none"; input.spellcheck=false;
+  input.placeholder="type here…";
+  w.appendChild(input);
+  const btn=el("button","btn","Check"); btn.style.marginTop="16px";
+  const check=()=>{
+    if(!input.value.trim()) return;
+    const good=typeMatches(input.value,it.romaji);
+    input.disabled=true; btn.disabled=true;
+    gradeItem(it,good);
+    feedback(good,`${it.jp} = ${it.romaji}`);
+  };
+  btn.onclick=check;
+  input.addEventListener("keydown",e=>{if(e.key==="Enter")check();});
+  w.appendChild(btn);
+  input.focus();
+}
+
+function stepMatch(w,step){
+  w.appendChild(el("p","prompt","MATCH the pairs"));
+  const items=step.items;
+  const useEn = items[0].kind==="vocab";
+  const left=items.map(it=>({id:it.id,txt:it.jp,side:"a"}));
+  const right=items.map(it=>({id:it.id,txt:useEn?it.en:it.romaji,side:"b"}));
+  const all=shuffle([...left,...right]);
+  const grid=el("div","pairs");
+  let sel=null, remaining=items.length, mistakes=0;
+  all.forEach(o=>{
+    const b=el("button","pair-btn",o.txt);
+    if(o.txt.length>6) b.style.fontSize="14px";
+    if(o.side==="b"&&useEn) b.style.fontFamily="inherit";
+    b.dataset.id=o.id; b.dataset.side=o.side;
+    b.onclick=()=>{
+      if(b.classList.contains("gone")) return;
+      if(!sel){ sel=b; b.classList.add("sel"); return; }
+      if(sel===b){ b.classList.remove("sel"); sel=null; return; }
+      if(sel.dataset.side===b.dataset.side){ sel.classList.remove("sel"); sel=b; b.classList.add("sel"); return; }
+      if(sel.dataset.id===b.dataset.id){
+        sel.classList.remove("sel");
+        sel.classList.add("gone"); b.classList.add("gone");
+        const it=items.find(x=>x.id===b.dataset.id);
+        speak(it.jp);
+        sel=null; remaining--;
+        if(remaining===0){
+          items.forEach(it=>recordAnswer(it.id, mistakes<items.length));
+          L.correct++; L.combo++; L.xp+=4;
+          feedback(true,"All pairs matched!");
+        }
+      } else {
+        mistakes++;
+        b.classList.add("shake"); sel.classList.add("shake");
+        const s=sel; setTimeout(()=>{b.classList.remove("shake");s.classList.remove("shake","sel");},320);
+        sel=null;
+      }
+    };
+    grid.appendChild(b);
+  });
+  w.appendChild(grid);
+}
+
+function stepBuilder(w,step){
+  const it=step.item;
+  w.appendChild(el("p","prompt",`Build the sentence: “<b>${it.en}</b>”`));
+  const rm=romajiMode(it.id);
+  if(rm!=="hide"){
+    const chip=el("button","reveal-chip",rm==="show"?it.romaji:"tap to reveal romaji");
+    if(rm==="tap") chip.onclick=()=>{chip.textContent=it.romaji;chip.style.borderStyle="solid";};
+    else chip.style.borderStyle="solid";
+    w.appendChild(chip);
+    w.appendChild(el("div"));
+  }
+  const ans=el("div","builder-answer");
+  const bank=el("div","builder-bank");
+  const chosen=[];
+  shuffle(it.tokens.map((t,i)=>({t,i}))).forEach(o=>{
+    const b=el("button","token",o.t);
+    b.onclick=()=>{
+      if(b.classList.contains("used")) return;
+      b.classList.add("used");
+      const a=el("button","token",o.t);
+      a.onclick=()=>{a.remove();b.classList.remove("used");chosen.splice(chosen.indexOf(o),1);};
+      ans.appendChild(a); chosen.push(o);
+    };
+    bank.appendChild(b);
+  });
+  w.append(ans,bank);
+  const btn=el("button","btn","Check"); btn.style.marginTop="20px";
+  btn.onclick=()=>{
+    const built=chosen.map(o=>o.t).join("");
+    const good=built===it.tokens.join("");
+    gradeItem(it,good);
+    if(good) speak(it.jp);
+    feedback(good,`${it.jp} — ${it.romaji}`);
+  };
+  w.appendChild(btn);
+}
+
+/* ----- finishing a lesson ----- */
+function finishLesson(){
+  const wasReview=L.isReview;
+  const base=wasReview?5:10;
+  const acc=L.correct+L.wrong>0 ? Math.round(L.correct/(L.correct+L.wrong)*100) : 100;
+  const bonus=acc===100?5:0;
+  const gained=base+L.xp+bonus;
+  S.xp+=gained;
+  if(!wasReview){
+    S.units[L.unit.id]=(S.units[L.unit.id]||0)+1;
+    S.lessonsDone++;
+  }
+  bumpStreak();
+  checkBadges();
+  save(); updateHUD();
+
+  main.innerHTML="";
+  confetti();
+  const f=el("div","finish");
+  f.appendChild(el("div","gate-big",acc===100?"🏮":"⛩️"));
+  f.appendChild(el("h2",null,wasReview?"Review complete!":"Lesson complete!"));
+  f.appendChild(el("p","screen-sub",pick(["よくできました！ Well done!","がんばったね！ Great effort!","すごい！ Amazing!"])));
+  const row=el("div","stats-row");
+  row.innerHTML=`
+    <div class="stat"><b style="color:var(--gold)">+${gained}</b><span>XP</span></div>
+    <div class="stat"><b style="color:var(--matcha-deep)">${acc}%</b><span>ACCURACY</span></div>
+    <div class="stat"><b style="color:var(--torii)">🔥 ${S.streak}</b><span>STREAK</span></div>`;
+  f.appendChild(row);
+  const btn=el("button","btn","Continue"); btn.style.maxWidth="280px";
+  btn.onclick=()=>{L=null;go(wasReview?"review":"path");};
+  f.appendChild(btn);
+  main.appendChild(f);
+  L=null;
+}
+function confetti(){
+  const c=el("div","confetti");
+  const colors=["#D9482B","#2E4B8F","#E0A526","#F2B8C6","#6E9E52"];
+  for(let i=0;i<40;i++){
+    const p=el("i");
+    p.style.left=Math.random()*100+"%";
+    p.style.background=colors[i%colors.length];
+    p.style.animationDelay=(Math.random()*0.6)+"s";
+    p.style.animationDuration=(2+Math.random()*1.4)+"s";
+    c.appendChild(p);
+  }
+  document.body.appendChild(c);
+  setTimeout(()=>c.remove(),4200);
+}
+
+/* ---------- review tab ---------- */
+function renderReview(){
+  const due=dueItems();
+  main.appendChild(el("h2","screen","Review 🔁"));
+  main.appendChild(el("p","screen-sub","Spaced repetition brings back items right before you'd forget them. Wrong answers come back sooner; mastered ones wait weeks."));
+  const card=el("div","card");
+  if(due.length){
+    card.appendChild(el("p",null,`<b style="font-size:26px;color:var(--torii)">${due.length}</b> <span style="font-weight:700;color:var(--ink-soft)">item${due.length===1?"":"s"} due now</span>`));
+    const btn=el("button","btn","Start review"); btn.style.marginTop="14px";
+    btn.onclick=startReview;
+    card.appendChild(btn);
+  } else {
+    const learned=Object.keys(S.items).length;
+    card.appendChild(el("p",null,learned
+      ? `All caught up! 🎉 Your next reviews will appear as scheduled — check back later today or tomorrow.`
+      : `Nothing to review yet. Complete a lesson on the Path and items will start appearing here.`));
+    if(!learned){
+      const btn=el("button","btn indigo","Go to Path"); btn.style.marginTop="14px";
+      btn.onclick=()=>go("path"); card.appendChild(btn);
+    }
+  }
+  main.appendChild(card);
+
+  const soon=seenItems().filter(it=>itemState(it.id).due>Date.now())
+    .sort((a,b)=>itemState(a.id).due-itemState(b.id).due).slice(0,6);
+  if(soon.length){
+    const h=el("p","screen-sub","Coming up next:"); h.style.marginTop="18px";
+    main.appendChild(h);
+    const c2=el("div","card");
+    soon.forEach(it=>{
+      const dueIn=itemState(it.id).due-Date.now();
+      const when=dueIn<3600000?Math.max(1,Math.round(dueIn/60000))+" min":dueIn<DAY?Math.round(dueIn/3600000)+" h":Math.round(dueIn/DAY)+" d";
+      const r=el("div",null,`<span style="font-family:var(--jp-font);font-size:20px;font-weight:700">${it.jp}</span>
+        <span style="color:var(--ink-soft);font-weight:600;font-size:13px"> ${it.romaji}${it.en?(" · "+it.en):""}</span>
+        <span style="float:right;font-weight:800;font-size:12px;color:var(--indigo)">${when}</span>`);
+      r.style.padding="8px 0";
+      c2.appendChild(r);
+    });
+    main.appendChild(c2);
+  }
+}
+
+/* ---------- stats tab ---------- */
+function renderStats(){
+  main.appendChild(el("h2","screen","Your progress 📊"));
+  main.appendChild(el("p","screen-sub","Everything is tracked on this device only."));
+  const learned=Object.keys(S.items).length;
+  const kanaLearned=Object.keys(S.items).filter(id=>!id.includes(":")).length;
+  const wordsLearned=Object.keys(S.items).filter(id=>id.startsWith("v:")).length;
+  const nextLvlXp=level()*100;
+  const g=el("div","stat-grid");
+  g.innerHTML=`
+   <div class="stat-card"><b style="color:var(--gold)">${S.xp}</b><span>TOTAL XP · Lv ${level()} (next at ${nextLvlXp})</span></div>
+   <div class="stat-card"><b style="color:var(--torii)">🔥 ${S.streak}</b><span>DAY STREAK · best ${S.bestStreak}</span></div>
+   <div class="stat-card"><b>${S.lessonsDone}</b><span>LESSONS DONE</span></div>
+   <div class="stat-card"><b>${S.reviewsDone}</b><span>REVIEW ANSWERS</span></div>
+   <div class="stat-card"><b style="color:var(--indigo)">${kanaLearned}</b><span>KANA SEEN (of 141)</span></div>
+   <div class="stat-card"><b style="color:var(--matcha-deep)">${wordsLearned}</b><span>WORDS SEEN</span></div>`;
+  main.appendChild(g);
+
+  const h=el("p","screen-sub","Badges"); h.style.margin="20px 0 0";
+  main.appendChild(h);
+  const row=el("div","badge-row");
+  BADGES.forEach(b=>{
+    row.appendChild(el("div","badge"+(S.badges.includes(b.id)?"":" off"),`<span>${b.icon}</span>${b.name}`));
+  });
+  main.appendChild(row);
+
+  // mastery breakdown
+  const lvls=[0,0,0,0];
+  Object.values(S.items).forEach(st=>{
+    lvls[st.lvl<=1?0:st.lvl<=3?1:st.lvl<=4?2:3]++;
+  });
+  const h2=el("p","screen-sub","Mastery levels"); h2.style.margin="20px 0 6px";
+  main.appendChild(h2);
+  const mc=el("div","card");
+  [["🌱 Learning",lvls[0],"var(--sakura)"],["🌿 Growing",lvls[1],"var(--gold)"],["🌳 Strong",lvls[2],"var(--indigo)"],["🏮 Mastered",lvls[3],"var(--matcha)"]].forEach(([label,n,col])=>{
+    const total=Math.max(1,learned);
+    const r=el("div",null,`<div style="display:flex;justify-content:space-between;font-weight:700;font-size:13px;margin:6px 0 3px"><span>${label}</span><span>${n}</span></div>
+      <div style="height:10px;background:var(--line);border-radius:99px"><div style="height:100%;width:${n/total*100}%;background:${col};border-radius:99px"></div></div>`);
+    mc.appendChild(r);
+  });
+  main.appendChild(mc);
+}
+
+/* ---------- settings tab ---------- */
+function renderSettings(){
+  main.appendChild(el("h2","screen","Settings ⚙️"));
+  main.appendChild(el("p","screen-sub","Tune the experience to your level."));
+  const card=el("div","card");
+
+  const r1=el("div","set-row");
+  r1.innerHTML=`<div class="t"><b>Romaji</b><span>Auto = fades as each item levels up</span></div>`;
+  const sel=el("select");
+  [["auto","Auto (fade)"],["always","Always show"],["never","Never show"]].forEach(([v,t])=>{
+    const o=el("option",null,t); o.value=v; if(S.settings.romaji===v)o.selected=true; sel.appendChild(o);
+  });
+  sel.onchange=()=>{S.settings.romaji=sel.value;save();toast("Romaji: "+sel.value)};
+  r1.appendChild(sel); card.appendChild(r1);
+
+  const r2=el("div","set-row");
+  r2.innerHTML=`<div class="t"><b>Audio</b><span>Spoken Japanese via your device's voice</span></div>`;
+  const sel2=el("select");
+  [["1","On"],["0","Off"]].forEach(([v,t])=>{
+    const o=el("option",null,t);o.value=v;if(String(+S.settings.sound)===v)o.selected=true;sel2.appendChild(o);
+  });
+  sel2.onchange=()=>{S.settings.sound=sel2.value==="1";save();if(S.settings.sound)speak("こんにちは");};
+  r2.appendChild(sel2); card.appendChild(r2);
+
+  const rV=el("div","set-row");
+  pickVoice();
+  const vName = hasSpeech() ? (jaVoice ? jaVoice.name : null) : null;
+  rV.innerHTML=`<div class="t"><b>Japanese voice</b><span>${
+    !hasSpeech() ? "Speech not supported in this browser"
+    : vName ? "Using: "+vName
+    : "⚠️ No Japanese voice detected — audio may be silent or sound wrong"
+  }</span></div>`;
+  const tb=el("button","btn indigo","🔊 Test"); tb.style.width="auto"; tb.style.padding="10px 16px"; tb.style.fontSize="13px";
+  tb.onclick=()=>{ speak("こんにちは。にほんごをはなします。"); if(!jaVoice) toast("No Japanese voice found on this device"); };
+  rV.appendChild(tb); card.appendChild(rV);
+  if(hasSpeech() && !vName){
+    const help=el("div","learn-note",
+      "To add a Japanese voice:<br><b>Mac:</b> System Settings → Accessibility → Spoken Content → System Voice → Manage Voices → download a Japanese voice (e.g. Kyoko), then reload this page.<br><b>Windows:</b> Settings → Time &amp; Language → Speech → Add voices → Japanese.<br><b>Chrome online:</b> Google's ja-JP voices also work when connected.");
+    help.style.margin="10px 0 4px";
+    card.appendChild(help);
+  }
+
+  const r3=el("div","set-row");
+  r3.innerHTML=`<div class="t"><b>Reset progress</b><span>Erases all XP, streaks and reviews</span></div>`;
+  const rb=el("button","btn ghost","Reset"); rb.style.width="auto"; rb.style.padding="10px 18px"; rb.style.fontSize="13px";
+  rb.onclick=async ()=>{
+    if(!confirm("Really erase all progress?")) return;
+    S={xp:0,streak:0,lastDay:null,bestStreak:0,lessonsDone:0,reviewsDone:0,units:{},items:{},badges:[],settings:S.settings};
+    try{ if(window.storage) await window.storage.set("torii-save",JSON.stringify(S)); }catch(e){}
+    try{ localStorage.setItem("torii-save",JSON.stringify(S)); }catch(e){}
+    render(); toast("Progress reset");
+  };
+  r3.appendChild(rb); card.appendChild(r3);
+  main.appendChild(card);
+
+  const about=el("div","card"); about.style.marginTop="14px";
+  about.innerHTML=`<p style="font-size:13px;line-height:1.6;color:var(--ink-soft);font-weight:600">
+  <b style="color:var(--ink)">TORII · Phone Edition</b> — fully offline: every lesson, quiz and your progress live in this one file.
+  <br><br><b>Android:</b> open with Chrome from your Files app; progress saves automatically as long as the file stays in the same place.
+  <br><b>iPhone:</b> host the file (free GitHub Pages), open in Safari, then Share → Add to Home Screen for a fullscreen app with saved progress.
+  <br><br>Audio uses your phone's built-in Japanese voice — on iPhone add it under Settings → Accessibility → Spoken Content; on Android install Japanese in Google Text-to-Speech.</p>`;
+  main.appendChild(about);
+}
+
+/* ---------------- boot ---------------- */
+(async function(){
+  await loadState();
+  // streak expiry check
+  if(S.lastDay){
+    const y=new Date(Date.now()-DAY);
+    const yKey=y.getFullYear()+"-"+(y.getMonth()+1)+"-"+y.getDate();
+    if(S.lastDay!==todayKey() && S.lastDay!==yKey){ S.streak=0; }
+  }
+  render();
+})();
+</script>
+</body>
+</html>
